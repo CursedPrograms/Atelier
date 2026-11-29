@@ -103,9 +103,13 @@ static std::vector<App> builtIn() {
         "https://raw.githubusercontent.com/CursedPrograms/Diorama/main/assets/logo.png", "", false);
     add("Demiurge", "Demiurge-win64.zip", "Make worlds: a 2D and 3D game engine with C#, built on Godot Engine 4.7.",
         "https://raw.githubusercontent.com/CursedPrograms/Demiurge/main/misc/demiurge/logo.png", "", false);
+    add("Polyhymnia", "Polyhymnia-win64.zip", "Arrange and mix music: tracks, clips, a mixer with built-in effects, VST3 plugins, recording and bounce.",
+        "https://raw.githubusercontent.com/CursedPrograms/Polyhymnia/main/site/logo.png", "", false);
+    add("Orpheus", "Orpheus-win64.zip", "Open, record, cut, fix and export sound: waveform and spectrogram, effects on sliders, WAV out.",
+        "https://raw.githubusercontent.com/CursedPrograms/Orpheus/main/site/logo.png", "", false);
     // big to small, and the kinds of app (the launcher's filters)
-    static const char* ORDER[] = {"Chimera", "Demiurge", "Diorama", "Pygmalion", "Simulacrum", "AetherCanvas AI", "Changeling Studio", "Mimic", "Arachne", "Inoculant", "Mosaic Mask", "Firmament", "Hymnal", "Bathos", "CRUSH"};
-    static const std::vector<std::pair<const char*, std::vector<std::string>>> CATS = {{"Chimera", {"Images"}}, {"Demiurge", {"Games", "3D"}}, {"Diorama", {"AR", "Games", "3D"}}, {"Pygmalion", {"3D"}}, {"Simulacrum", {"3D"}}, {"AetherCanvas AI", {"Images", "Video", "AI"}}, {"Changeling Studio", {"Images", "Video", "AI"}}, {"Mimic", {"Images", "Video", "AI"}}, {"Inoculant", {"Images", "AI", "Tools"}}, {"Mosaic Mask", {"Video", "AI"}}, {"Arachne", {"Images", "AI"}}, {"Firmament", {"Images", "3D", "AI"}}, {"Hymnal", {"Audio", "AI"}}, {"Bathos", {"Images", "AI"}}, {"CRUSH", {"Tools"}}};
+    static const char* ORDER[] = {"Chimera", "Demiurge", "Diorama", "Pygmalion", "Simulacrum", "Polyhymnia", "AetherCanvas AI", "Changeling Studio", "Mimic", "Arachne", "Inoculant", "Mosaic Mask", "Firmament", "Hymnal", "Orpheus", "Bathos", "CRUSH"};
+    static const std::vector<std::pair<const char*, std::vector<std::string>>> CATS = {{"Chimera", {"Images"}}, {"Demiurge", {"Games", "3D"}}, {"Diorama", {"AR", "Games", "3D"}}, {"Pygmalion", {"3D"}}, {"Simulacrum", {"3D"}}, {"Polyhymnia", {"Audio"}}, {"AetherCanvas AI", {"Images", "Video", "AI"}}, {"Changeling Studio", {"Images", "Video", "AI"}}, {"Mimic", {"Images", "Video", "AI"}}, {"Inoculant", {"Images", "AI", "Tools"}}, {"Mosaic Mask", {"Video", "AI"}}, {"Arachne", {"Images", "AI"}}, {"Firmament", {"Images", "3D", "AI"}}, {"Hymnal", {"Audio", "AI"}}, {"Orpheus", {"Audio"}}, {"Bathos", {"Images", "AI"}}, {"CRUSH", {"Tools"}}};
     for (auto& a : v) {
         for (int i = 0; i < (int)(sizeof ORDER / sizeof ORDER[0]); ++i) if (a.name == ORDER[i]) a.order = i;
         for (const auto& c : CATS) if (a.name == c.first) a.categories = c.second;
