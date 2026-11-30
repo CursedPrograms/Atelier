@@ -21,7 +21,7 @@
 | <img src="logos/suite/pygmalion.png" width="64" alt="Pygmalion"> | [**Pygmalion**](https://github.com/CursedPrograms/Pygmalion) | People in 3D with sliders: MakeHuman remade. Shape them with sliders or by dragging the body itself, dress, pose, render, and export with the skeleton. Skin lit through (subsurface scattering), and real strand hair: Blender's hair tools, TressFX physics, exported as TressFX .tfx. |
 | <img src="logos/suite/demiurge.png" width="64" alt="Demiurge"> | [**Demiurge**](https://github.com/CursedPrograms/Demiurge) | Make worlds: a 2D and 3D game engine with C#, built on Godot Engine 4.7, in Atelier's look with Unity's layout. |
 
-Coming: **Morpheus**, motion graphics and compositing (After Effects' kind: its timeline, keyframes, graph editor and shape layers already work), **Galatea**, a picture or a few words into a textured 3D model (GLB, OBJ), **Pantomimus**, motion capture from a webcam into skeletal animation (BVH, FBX, glTF), and **Rapunzel**, TressFX strand hair for Demiurge, Godot and Unity, reading the hair Pygmalion exports.
+Coming: **Morpheus**, motion graphics and compositing (After Effects' kind: its timeline, keyframes, graph editor and shape layers already work), **Eidolon**, a picture into a coloured 3D model (GLB, OBJ, STL, PLY), **Pantomimus**, motion capture from a webcam into skeletal animation (BVH, FBX, glTF), and **Rapunzel**, TressFX strand hair for Demiurge, Godot and Unity, reading the hair Pygmalion exports.
 
 ## The Atelier launcher
 
