@@ -17,11 +17,15 @@
 | <img src="logos/suite/orpheus.png" width="64" alt="Orpheus"> | [**Orpheus**](https://github.com/CursedPrograms/Orpheus) | A fast, simple audio editor in the spirit of Audacity: open, record, cut, fix and export sound, every effect a slider, a spectrogram, and **Isolate voice**, which splits a recording into the voice and everything else. |
 | <img src="logos/suite/hymnal.png" width="64" alt="Hymnal"> | [**Hymnal**](https://github.com/CursedPrograms/Hymnal) | Whole songs, with vocals, from a style: lyrics written for you, covers, remixes, stems, tempo and key. |
 | <img src="logos/suite/simulacrum.png" width="64" alt="Simulacrum"> | [**Simulacrum**](https://github.com/CursedPrograms/Simulacrum) | Photos to a textured 3D model: photogrammetry in three steps, out as GLB, OBJ or STL. |
+| <img src="logos/suite/eidolon.png" width="64" alt="Eidolon"> | [**Eidolon**](https://github.com/CursedPrograms/Eidolon) | A picture into a coloured 3D model: drop it in, turn it round, save it as GLB, OBJ, STL or PLY at a real height. TripoSR on your graphics card, through a local page. |
 | <img src="logos/suite/mosaic-mask.png" width="64" alt="Mosaic Mask"> | [**Mosaic Mask**](https://github.com/CursedPrograms/Mosaic-Mask) | A disguise for video calls: your face as a shifting mosaic of AI-generated strangers, sent to Zoom, Teams, Discord or Meet as an ordinary camera. |
 | <img src="logos/suite/pygmalion.png" width="64" alt="Pygmalion"> | [**Pygmalion**](https://github.com/CursedPrograms/Pygmalion) | People in 3D with sliders: MakeHuman remade. Shape them with sliders or by dragging the body itself, dress, pose, render, and export with the skeleton. Skin lit through (subsurface scattering), and real strand hair: Blender's hair tools, TressFX physics, exported as TressFX .tfx. |
 | <img src="logos/suite/demiurge.png" width="64" alt="Demiurge"> | [**Demiurge**](https://github.com/CursedPrograms/Demiurge) | Make worlds: a 2D and 3D game engine with C#, built on Godot Engine 4.7, in Atelier's look with Unity's layout. |
+| | [**Prometheus**](https://github.com/CursedPrograms/Prometheus) | Shape people from clay: Atelier's 3D suite on Blender 5.4, with modelling, sculpting, animation, rendering and compositing, and three character creators built in (MB-Lab, CharMorph and SMPL-X). |
+| | [**Pantomimus**](https://github.com/CursedPrograms/Pantomimus) | Motion capture from a webcam or a video: full-body tracking solved onto a skeleton, exported as BVH, FBX or glTF, or streamed live to Blender and Pygmalion. |
+| | [**Morpheus**](https://github.com/CursedPrograms/Morpheus) | Motion graphics and compositing, After Effects' kind: compositions, layers, keyframes, a graph editor, shape layers and effects. |
 
-Coming: **Morpheus**, motion graphics and compositing (After Effects' kind: its timeline, keyframes, graph editor and shape layers already work), **Eidolon**, a picture into a coloured 3D model (GLB, OBJ, STL, PLY), **Pantomimus**, motion capture from a webcam into skeletal animation (BVH, FBX, glTF), and **Rapunzel**, TressFX strand hair for Demiurge, Godot and Unity, reading the hair Pygmalion exports.
+Coming: **Rapunzel**, TressFX strand hair for Demiurge, Godot and Unity, reading the hair Pygmalion exports.
 
 ## The Atelier launcher
 
