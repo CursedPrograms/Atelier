@@ -2,6 +2,7 @@
 #include "suite.h"
 #include "http.h"
 #include "json.h"
+#include "store.h"
 #include "lang.h"
 #include "stb_image.h"
 
@@ -244,6 +245,8 @@ int compareVersions(const std::string& a, const std::string& b) {
     return 0;
 }
 
+bool App::locked() const { return !price.empty() && !Store::owns(name); }
+
 bool App::updatable() const {
     if (!installed || release != R_READY || latest.empty()) return false;
     if (version.empty()) return true;
@@ -330,6 +333,8 @@ static void scanInstalled(App& a, const std::map<std::string, Record>& rec) {
 static void mergeCatalog(const std::string& text) {
     Json::Value v;
     if (!Json::parse(text, v)) return;
+    const Json::Value& st = v["store"];
+    if (st.isObject()) Store::configure(st["activate"].str(), {st["itch"].str(), st["price"].str()});
     const Json::Value& arr = v.isArray() ? v : v["apps"];
     if (!arr.isArray()) return;
     for (const auto& e : arr.items) {
@@ -346,6 +351,7 @@ static void mergeCatalog(const std::string& text) {
         set("repo", a->repo); set("asset", a->asset); set("exe", a->exe); set("description", a->description);
         set("logo", a->logo); set("plugin", a->plugin);
         set("setup", a->setup); set("setupArgs", a->setupArgs); set("appId", a->appId); set("launch", a->launch);
+        set("itch", a->itch); set("price", a->price);
         if (e["soon"].type == Json::Value::Bool) a->soon = e["soon"].b;
         if (e["order"].type == Json::Value::Number) a->order = (int)e["order"].n;
         if (e["categories"].isArray()) { a->categories.clear(); for (const auto& c : e["categories"].items) if (!c.str().empty()) a->categories.push_back(c.str()); }
@@ -880,19 +886,27 @@ std::vector<App> apps() {   // a copy, big apps first
 bool busy() { std::lock_guard<std::mutex> g(mtx); return working || !queue.empty(); }
 std::string launcherLatest() { std::lock_guard<std::mutex> g(mtx); return selfLatest; }
 
+void addCatalog(const std::string& file) {
+    std::string text;
+    if (!readFile(fs::u8path(file), text)) return;
+    std::lock_guard<std::mutex> g(mtx);
+    mergeCatalog(text);
+}
+
 void install(const std::string& name) {
     {
         std::lock_guard<std::mutex> g(mtx);
         App* a = find(name);
         if (!a) return;
         if (a->running) { a->message = fmt(T("Close %s first, then try again."), name); a->error = true; return; }
+        if (a->locked()) { a->message = fmt(T("%s isn't unlocked on this PC yet."), name); a->error = true; return; }
     }
     enqueue({name, 0, ""});
 }
 
 void installAll() {
     for (const auto& a : apps())
-        if (a.release == R_READY && a.job == J_NONE && !a.running && (!a.installed || a.updatable())) enqueue({a.name, 0, ""});
+        if (a.release == R_READY && a.job == J_NONE && !a.running && !a.locked() && (!a.installed || a.updatable())) enqueue({a.name, 0, ""});
 }
 
 void uninstall(const std::string& name) {

@@ -22,6 +22,7 @@ struct App {
     std::string setup, setupArgs, appId;   // an installer (Inno Setup) to prefer over the zip, its silent switches, its AppId
     std::string launch = "window";         // "window", "console" (a command-line tool: a console in its folder), "none"
     std::string localDirs;                 // where it may already be on this PC (folders, ';' between): used before Programs\<name>
+    std::string itch, price;               // sold on itch.io (its page, the price shown); no price: free
     bool soon = false;                 // the catalog says it isn't out yet
     std::vector<std::string> categories;   // "Images", "3D", "Games", "Audio", "Video", "AI", "Tools": the launcher's filters
     int order = 1000;                  // where it stands in the list: the big apps first
@@ -40,9 +41,11 @@ struct App {
     bool error = false;
 
     bool updatable() const;            // installed, and the release is newer (or the installed version unknown)
+    bool locked() const;               // for sale, and this PC has no licence for it (nor for the pack)
 };
 
 void start(const std::string& exeFolder);   // reads what's installed and the cached catalog; checks GitHub in the background
+void addCatalog(const std::string& file);   // a local catalog on top (tests, a store being set up)
 void recheck();                             // asks GitHub again
 bool checking();                            // the background check is still going
 std::string checkStatus();                  // what it's doing ("Asking GitHub about Chimera...")

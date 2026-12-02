@@ -70,3 +70,7 @@ Testing/
 # the launcher: fetched libraries and the release folder
 launcher/external/
 launcher/dist/
+# the store: secrets never go in the repo
+*.pem
+store/node_modules/
+store/.netlify/

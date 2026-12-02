@@ -3,12 +3,13 @@
 // Filter > Bathos and Filter > Mimic). SDL2 + OpenGL 3 + Dear ImGui, like Chimera and Bathos.
 //
 //   Atelier
-//   Atelier --capture out.bmp [--lang de] [--install Chimera] [--uninstall Chimera] [--splash]
+//   Atelier --capture out.bmp [--lang de] [--install Chimera] [--uninstall Chimera] [--splash] [--licences file] [--catalog file] [--unlock] [--unlock-app Chimera]
 //       a screenshot from a hidden window once the checks (and the install) are done, then quit;
 //       --splash: the splash instead of the window
 #include "lang.h"
 #include "splash.h"
 #include "suite.h"
+#include "store.h"
 #include "json.h"
 #include "stb_image.h"
 
@@ -23,7 +24,10 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <atomic>
 #include <map>
+#include <mutex>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -152,6 +156,14 @@ static std::string exeDir, status;
 static GLuint ownLogo = 0;
 static std::map<std::string, GLuint> logos;
 static std::string confirmUninstall;          // the app the Uninstall popup asks about
+// the Unlock popup: buy on itch.io, paste the download key
+static bool showUnlock = false;
+static std::string unlockFor;                  // the app it's about ("" : the whole pack)
+static char keyBuf[512] = "";
+static std::atomic<bool> activating{false};
+static std::mutex actMtx;
+static std::string actResult;                  // what the last activation said
+static bool actOk = false;
 static std::string language = "en";
 
 static GLuint upload(const uint8_t* rgba, int w, int h) {
@@ -210,6 +222,7 @@ static void menuBar() {
     if (ImGui::BeginMenu(T("File"))) {
         if (ImGui::MenuItem(T("Install from a zip..."), "Ctrl+O")) pickZip();
         if (ImGui::MenuItem(T("Check for updates"), "F5", false, !Suite::checking())) Suite::recheck();
+        if (ImGui::MenuItem(T("Activate a purchase..."))) { unlockFor.clear(); showUnlock = true; }
         if (ImGui::MenuItem(T("Open the apps folder"))) Suite::openFolder("");
         ImGui::Separator();
         if (ImGui::MenuItem(T("Quit"), "Ctrl+Q")) quit = true;
@@ -332,6 +345,7 @@ static void card(const Suite::App& a, float width) {
     const char* chip; ImU32 chipCol = C_LINE, chipText = C_TEXT;
     if (a.job != Suite::J_NONE) { chip = jobText(a.job); chipCol = C_DEEP; }
     else if (a.running) { chip = T("Running"); chipCol = C_DEEP; }
+    else if (a.locked() && !notYet) { chip = a.price.c_str(); chipCol = C_DEEP; }
     else if (a.installed && a.updatable()) { chip = T("Update available"); chipCol = C_PINK; chipText = IM_COL32_WHITE; }
     else if (a.installed && a.release == Suite::R_READY) chip = T("Up to date");
     else if (a.installed) chip = T("Installed");
@@ -346,10 +360,15 @@ static void card(const Suite::App& a, float width) {
     // the buttons, on the right
     // the buttons fit the longest label (some languages run long)
     float bw = 112;
-    for (const char* l : {"Install", "Update", "Reinstall", "Launch", "Console", "Uninstall", "Folder", "On GitHub"}) bw = std::max(bw, ImGui::CalcTextSize(T(l)).x + 24);
+    for (const char* l : {"Install", "Update", "Reinstall", "Launch", "Console", "Uninstall", "Folder", "On GitHub", "Activate"}) bw = std::max(bw, ImGui::CalcTextSize(T(l)).x + 24);
+    const std::string buyLabel = fmt(T("Buy  %s"), a.price);
+    if (!a.price.empty()) bw = std::max(bw, ImGui::CalcTextSize(buyLabel.c_str()).x + 24);
     const float bh = 30, gap = 6;
-    std::vector<int> buttons;   // 0 install, 1 update, 2 reinstall, 3 launch, 4 uninstall, 5 folder, 6 GitHub
-    if (a.installed) {
+    std::vector<int> buttons;   // 0 install, 1 update, 2 reinstall, 3 launch, 4 uninstall, 5 folder, 6 GitHub, 7 buy, 8 activate
+    if (a.locked() && !notYet) {
+        buttons = {7, 8};
+        if (a.installed) { buttons.push_back(4); buttons.push_back(5); }
+    } else if (a.installed) {
         if (a.launch != "none") buttons.push_back(3);
         buttons.push_back(a.updatable() ? 1 : 2);
         buttons.push_back(4);
@@ -381,10 +400,14 @@ static void card(const Suite::App& a, float width) {
             case 4: hit = ImGui::Button(T("Uninstall"), sz); break;
             case 5: hit = ImGui::Button(T("Folder"), sz); break;
             case 6: hit = ImGui::Button(T("On GitHub"), sz); break;
+            case 7: hit = primaryButton(buyLabel.c_str(), sz); break;
+            case 8: hit = ImGui::Button(T("Activate"), sz); break;
         }
         ImGui::EndDisabled();
         if (blockedByRun && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", fmt(T("Close %s first, then try again."), a.name).c_str());
         if (b == 5 && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", a.folder.c_str());
+        if (b == 7 && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", T("Opens its page on itch.io"));
+        if (b == 8 && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", T("Bought it? Paste your itch.io download key"));
         if (!hit) continue;
         std::string err;
         switch (b) {
@@ -393,6 +416,8 @@ static void card(const Suite::App& a, float width) {
             case 4: confirmUninstall = a.name; break;
             case 5: Suite::openFolder(a.name); break;
             case 6: openUrl("https://github.com/" + a.repo); break;
+            case 7: openUrl(!a.itch.empty() ? a.itch : Store::suite().itch); break;
+            case 8: unlockFor = a.name; showUnlock = true; break;
         }
     }
 
@@ -452,6 +477,12 @@ static void header(ImVec2 pos, float width) {
     int todo = 0;
     for (const auto& a : list) if (a.release == Suite::R_READY && a.job == Suite::J_NONE && !a.running && (!a.installed || a.updatable())) ++todo;
     const float bw = 150, bh = 32;
+    const Store::Offer pack = Store::suite();
+    if (!pack.itch.empty() && !Store::ownsSuite()) {   // the whole pack, on the left of the two
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + width - bw * 3 - 16, pos.y + (s - bh) / 2));
+        if (ImGui::Button(T("Unlock everything"), ImVec2(bw, bh))) { unlockFor.clear(); showUnlock = true; }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", T("Every app, with one purchase: the Atelier pack"));
+    }
     ImGui::SetCursorScreenPos(ImVec2(pos.x + width - bw * 2 - 8, pos.y + (s - bh) / 2));
     ImGui::BeginDisabled(Suite::checking());
     if (ImGui::Button(Suite::checking() ? T("Checking...") : T("Check for updates"), ImVec2(bw, bh))) Suite::recheck();
@@ -482,9 +513,7 @@ static void uninstallPopup() {
     if (!confirmUninstall.empty() && !ImGui::IsPopupOpen("##uninstall")) ImGui::OpenPopup("##uninstall");
     ImGui::SetNextWindowSize(ImVec2(440, 0));
     if (ImGui::BeginPopupModal("##uninstall", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize)) {
-        ImGui::PushFont(nameFont);
         ImGui::TextUnformatted(fmt(T("Uninstall %s?"), confirmUninstall).c_str());
-        ImGui::PopFont();
         ImGui::PushTextWrapPos(0);
         ImGui::TextDisabled("%s", T("Its folder and its shortcuts are removed. Your pictures and settings stay where they are."));
         ImGui::TextDisabled("%s", (fs::u8path(Suite::programsDir()) / fs::u8path(confirmUninstall)).u8string().c_str());
@@ -496,6 +525,80 @@ static void uninstallPopup() {
         if (ImGui::Button(T("Cancel"), ImVec2(w, 30)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) { confirmUninstall.clear(); ImGui::CloseCurrentPopup(); }
         ImGui::EndPopup();
     }
+}
+
+static void startActivation() {
+    const std::string key = keyBuf;
+    activating = true;
+    { std::lock_guard<std::mutex> g(actMtx); actResult.clear(); }
+    std::thread([key] {
+        std::vector<std::string> got; std::string err;
+        const bool ok = Store::activate(key, got, err);
+        std::string said;
+        if (ok) {
+            for (const auto& p : got) { if (!said.empty()) said += ", "; said += p == "suite" ? T("the Atelier pack") : p; }
+            said = fmt(T("Unlocked: %s"), said);
+        } else said = T(err.c_str());
+        std::lock_guard<std::mutex> g(actMtx);
+        actOk = ok; actResult = said;
+        activating = false;
+    }).detach();
+}
+
+static void unlockPopup() {
+    if (showUnlock) { ImGui::OpenPopup("##unlock"); showUnlock = false; std::lock_guard<std::mutex> g(actMtx); actResult.clear(); }
+    ImGui::SetNextWindowSize(ImVec2(520, 0));
+    if (!ImGui::BeginPopupModal("##unlock", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize)) return;
+    Suite::App app;
+    bool forApp = false;
+    for (const auto& a : Suite::apps()) if (a.name == unlockFor) { app = a; forApp = true; }
+    const Store::Offer pack = Store::suite();
+    ImGui::TextUnformatted(forApp ? fmt(T("Unlock %s"), app.name).c_str() : T("Unlock Atelier"));   // the regular font: it has every language's letters
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextDisabled("%s", T("Buy it on itch.io, then paste your download key here, or the address of the download page itch.io gives you. It unlocks this PC and keeps working offline."));
+    ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+    const float w = ImGui::GetContentRegionAvail().x;
+    if (forApp && !app.itch.empty() && !app.price.empty()) {
+        if (primaryButton(fmt(T("Buy %s on itch.io"), app.name + "  \xc2\xb7  " + app.price).c_str(), ImVec2(w, 30))) openUrl(app.itch);
+    }
+    if (!pack.itch.empty() && !Store::ownsSuite()) {
+        const std::string l = fmt(T("Buy the Atelier pack: every app  %s"), pack.price.empty() ? "" : "\xc2\xb7  " + pack.price);
+        if ((forApp ? ImGui::Button(l.c_str(), ImVec2(w, 30)) : primaryButton(l.c_str(), ImVec2(w, 30)))) openUrl(pack.itch);
+    }
+    ImGui::Spacing();
+    ImGui::TextUnformatted(T("Download key"));
+    ImGui::SetNextItemWidth(w);
+    const bool enter = ImGui::InputTextWithHint("##key", "https://cursed-entertainment.itch.io/.../download/...", keyBuf, sizeof keyBuf, ImGuiInputTextFlags_EnterReturnsTrue);
+    const bool busyNow = activating;
+    const bool valid = !Store::keyFrom(keyBuf).empty();
+    ImGui::Spacing();
+    const float hw = (w - 6) / 2;
+    ImGui::BeginDisabled(busyNow || !valid);
+    if (primaryButton(busyNow ? T("Checking...") : T("Activate"), ImVec2(hw, 30)) || (enter && valid && !busyNow)) startActivation();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button(T("Close"), ImVec2(hw, 30)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    {
+        std::lock_guard<std::mutex> g(actMtx);
+        if (!actResult.empty()) {
+            ImGui::PushTextWrapPos(0);
+            ImGui::PushStyleColor(ImGuiCol_Text, col4(actOk ? C_TEXT : C_PINK));
+            ImGui::TextUnformatted(actResult.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopTextWrapPos();
+        }
+    }
+    const auto have = Store::owned();
+    if (!have.empty()) {
+        std::string s;
+        for (const auto& p : have) { if (!s.empty()) s += ", "; s += p == "suite" ? T("the Atelier pack") : p; }
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextDisabled("%s", fmt(T("Unlocked on this PC: %s"), s).c_str());
+        ImGui::PopTextWrapPos();
+    }
+    if (Store::activateUrl().empty()) ImGui::TextDisabled("%s", T("The store isn't open yet."));
+    ImGui::EndPopup();
 }
 
 static void frame() {
@@ -570,6 +673,7 @@ static void frame() {
     ImGui::End();
 
     uninstallPopup();
+    unlockPopup();
     about();
 }
 
@@ -614,7 +718,7 @@ static void saveCapture(int w, int h, const std::string& file) {
 }
 
 int main(int, char**) {
-    std::string capture, forceLang, installName, uninstallName;
+    std::string capture, forceLang, installName, uninstallName, licenceFile, catalogFile;
     bool splashShot = false;
     {   // the arguments as UTF-8 (argv is the ANSI code page)
         int n; LPWSTR* wa = CommandLineToArgvW(GetCommandLineW(), &n);
@@ -625,6 +729,10 @@ int main(int, char**) {
             else if (a == "--install" && i + 1 < n) installName = fromW(wa[++i]);
             else if (a == "--uninstall" && i + 1 < n) uninstallName = fromW(wa[++i]);
             else if (a == "--splash") splashShot = true;
+            else if (a == "--licences" && i + 1 < n) licenceFile = fromW(wa[++i]);   // a licence file to use instead (tests)
+            else if (a == "--unlock") showUnlock = true;
+            else if (a == "--catalog" && i + 1 < n) catalogFile = fromW(wa[++i]);
+            else if (a == "--unlock-app" && i + 1 < n) { unlockFor = fromW(wa[++i]); showUnlock = true; }
         }
         if (wa) LocalFree(wa);
     }
@@ -675,7 +783,9 @@ int main(int, char**) {
         int w, h, n;
         if (uint8_t* px = stbi_load((exeDir + "assets/logo.png").c_str(), &w, &h, &n, 4)) { ownLogo = upload(px, w, h); stbi_image_free(px); }
     }
+    Store::load(licenceFile);
     Suite::start(exeDir);
+    if (!catalogFile.empty()) Suite::addCatalog(catalogFile);
     if (!installName.empty()) Suite::install(installName);
     if (!uninstallName.empty()) Suite::uninstall(uninstallName);
 
